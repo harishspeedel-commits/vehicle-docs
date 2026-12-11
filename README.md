@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<img width="635" height="692" alt="image" src="https://github.com/user-attachments/assets/7ca593b8-9da9-4028-9730-22cb919ffe68" /><!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -154,7 +154,7 @@ $('mf').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 $('save').onclick=async()=>{cur.bytes=bytes.slice();persist();say('Saved to this browser.');if(tok){try{await push(cur);persist();say('Saved here and to Google Drive.')}catch(e){say('Saved here, but Drive upload failed. Tap Save again.')}}};
 $('dl').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=cur.name;a.click()}catch(e){}say('If nothing downloaded, open the artifact in its own tab and try again.')};
 $('back').onclick=()=>{$('ed').classList.add('hide');$('home').classList.remove('hide');home()};
-const CLIENT_ID='PASTE_YOUR_CLIENT_ID.apps.googleusercontent.com';
+const CLIENT_ID='65249125241-q9aouik9nhra8nv2lsbl4t23tpo4lppp.apps.googleusercontent.com';
 let tok=null,tokExp=0,folder=null,tc=null;
 function getTok(){return new Promise((res,rej)=>{if(tok&&Date.now()<tokExp)return res(tok);
  if(!window.google||!google.accounts){return rej(new Error('Google sign-in did not load'))}
