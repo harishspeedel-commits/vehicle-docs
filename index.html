@@ -6,6 +6,7 @@
 <meta name="claude:search" content="A mobile-friendly vehicle document organiser. Add vehicles, upload RC, insurance, pollution and licence PDFs or photos, track expiry dates, and edit PDF pages (rotate, delete, reorder, merge, add text). Runs in demo mode with local storage; Google Drive sync is a later step. Similar to a document wallet or DigiLocker for cars.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <style>
@@ -41,6 +42,8 @@ input,select{background:var(--sf);border:1px solid var(--bd);border-radius:8px;p
 .view{overflow:auto;max-width:100%;margin-top:12px;border:1px solid var(--bd);border-radius:8px;background:var(--sf)}
 .view canvas{display:block}.view.t canvas{cursor:crosshair}
 .hide{display:none}
+#alerts:not(:empty){border:1px solid var(--am);border-radius:10px;padding:8px 12px;margin-bottom:14px;background:var(--sf)}
+#alerts h3{font-size:1.05rem;margin:2px 0}
 </style>
 </head>
 <body>
@@ -48,14 +51,16 @@ input,select{background:var(--sf);border:1px solid var(--bd);border-radius:8px;p
 <header><h1>Vehicle Docs</h1><button id="drv" >Connect Google Drive</button></header>
 <div class="note" id="note">Files are saved in this browser. Tap Connect Google Drive to also keep them in your Drive folder “Vehicle Documents”.</div>
 <section id="home">
+  <div id="alerts"></div>
   <div class="row"><input id="fid" placeholder="Shared Drive folder link" style="flex:1;min-width:200px"><button id="usef">Use this folder</button></div>
   <div class="row"><input id="vn" placeholder="Vehicle, e.g. TN 09 AB 1234"><button class="p" id="addv">Add vehicle</button></div>
-  <div class="tabs" id="tabs"></div>
+  <input id="q" type="search" placeholder="Search by name, vehicle or type" style="width:100%;margin-top:6px">
+  <div class="tabs" id="tabs" style="margin-top:8px"></div>
   <div class="row">
     <select id="ty"><option>RC book</option><option>Insurance</option><option>Pollution (PUC)</option><option>Driving licence</option><option>Service record</option><option>Other</option></select>
     <label>Expiry <input type="date" id="ex"></label>
   </div>
-  <div class="row"><button class="p" id="up">Upload PDF or photo</button><input type="file" id="fi" accept="application/pdf,image/*" multiple class="hide"></div>
+  <div class="row"><button class="p" id="up">Upload PDF or photo</button><button id="zipb">Download all (ZIP)</button><input type="file" id="fi" accept="application/pdf,image/*" multiple class="hide"></div>
   <div id="list"></div>
 </section>
 <section id="ed" class="hide">
@@ -91,12 +96,13 @@ function badge(d){if(!d)return'';const days=Math.ceil((new Date(d)-new Date())/8
  if(days<=30)return`<span class="badge w">Expires in ${days} days</span>`;
  return`<span class="badge">Valid until ${d}</span>`}
 function home(){
+ renderAlerts();
  if(S.folderId&&document.activeElement!==$('fid'))$('fid').value='https://drive.google.com/drive/folders/'+S.folderId;
  $('tabs').innerHTML=S.vehicles.map(v=>`<button class="${v===S.cur?'on':''}" data-v="${v}">${v}</button>`).join('');
- const ds=S.docs.filter(d=>d.vehicle===S.cur);
- $('list').innerHTML=!S.cur?'<div class="empty">Add your first vehicle above to start storing documents.</div>':
-  ds.length?ds.map(d=>`<div class="doc"><div><b>${esc(d.name)}</b><small>${esc(d.type)}</small> ${badge(d.expiry)}</div><div class="row" style="margin:0"><button data-o="${d.id}" class="p">Open and edit</button><button data-x="${d.id}" class="d">Delete</button></div></div>`).join(''):
-  '<div class="empty">No documents for this vehicle yet. Upload a PDF or take a photo of a document.</div>';
+ const qq=($('q').value||'').trim().toLowerCase();const ds=qq?S.docs.filter(d=>(d.name+' '+d.vehicle+' '+d.type+' '+(d.by||'')).toLowerCase().includes(qq)):S.docs.filter(d=>d.vehicle===S.cur);
+ $('list').innerHTML=!S.cur&&!qq?'<div class="empty">Add your first vehicle above to start storing documents.</div>':
+  ds.length?ds.map(d=>`<div class="doc"><div><b>${esc(d.name)}</b><small>${qq?esc(d.vehicle)+' · ':''}${esc(d.type)}${d.by?' · Uploaded by '+esc(d.by):''}${d.ed&&d.ed!==d.by?' · Edited by '+esc(d.ed):''}</small> ${badge(d.expiry)}</div><div class="row" style="margin:0"><button data-s="${d.id}">Share</button><button data-o="${d.id}" class="p">Open and edit</button><button data-x="${d.id}" class="d">Delete</button></div></div>`).join(''):
+  (qq?'<div class="empty">No matching documents.</div>':'<div class="empty">No documents for this vehicle yet. Upload a PDF or take a photo of a document.</div>');
 }
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('addv').onclick=()=>{const v=$('vn').value.trim().toUpperCase();if(!v)return;if(!S.vehicles.includes(v))S.vehicles.push(v);S.cur=v;$('vn').value='';persist();home()};
@@ -115,7 +121,7 @@ $('fi').onchange=async e=>{
  }
  e.target.value='';persist();home();if(tok)sync();};
 $('list').onclick=async e=>{
- const o=e.target.dataset.o,x=e.target.dataset.x;
+ const o=e.target.dataset.o,x=e.target.dataset.x,sh=e.target.dataset.s;if(sh){share(S.docs.find(d=>d.id===sh));return}
  if(x){if(e.target.dataset.c){const dd=S.docs.find(d=>d.id===x);S.docs=S.docs.filter(d=>d.id!==x);persist();home();if(dd&&dd.driveId&&tok)g('https://www.googleapis.com/drive/v3/files/'+dd.driveId,{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{"trashed":true}'}).catch(()=>{})}else{e.target.textContent='Tap again to delete';e.target.dataset.c=1}}
  if(o){cur=S.docs.find(d=>d.id===o);bytes=cur.bytes.slice();sel=0;$('en').textContent=cur.name;$('home').classList.add('hide');$('ed').classList.remove('hide');await draw()}};
 // editor
@@ -170,21 +176,23 @@ async function getFolder(){if(S.folderId)return S.folderId;if(folder)return fold
  j=await(await g(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Vehicle Documents',mimeType:'application/vnd.google-apps.folder'})})).json();return folder=S.folderId=j.id}
 async function push(d){const meta={name:d.name,appProperties:{vehicle:d.vehicle,type:d.type,expiry:d.expiry||''}};if(!d.driveId)meta.parents=[await getFolder()];
  const b=new Blob(['--X\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(meta),'\r\n--X\r\nContent-Type: application/pdf\r\n\r\n',new Uint8Array(d.bytes),'\r\n--X--']);
- const r=await g('https://www.googleapis.com/upload/drive/v3/files'+(d.driveId?'/'+d.driveId:'')+'?uploadType=multipart&fields=id,modifiedTime',{method:d.driveId?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary=X'},body:b});
- const o=await r.json();d.driveId=o.id;d.mt=o.modifiedTime}
+ const r=await g('https://www.googleapis.com/upload/drive/v3/files'+(d.driveId?'/'+d.driveId:'')+'?uploadType=multipart&fields=id,modifiedTime,owners(displayName),lastModifyingUser(displayName)',{method:d.driveId?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary=X'},body:b});
+ const o=await r.json();d.driveId=o.id;d.mt=o.modifiedTime;d.by=nm(o.owners&&o.owners[0])||d.by;d.ed=nm(o.lastModifyingUser)||d.ed}
+function nm(u){return u&&u.displayName?u.displayName:''}
 async function sync(){alert_('Syncing with Google Drive…');
  try{const f=await getFolder();
  for(const d of S.docs.filter(d=>!d.driveId))await push(d);
  const q=encodeURIComponent("'"+f+"' in parents and trashed=false and mimeType='application/pdf'");
- const j=await(await g(API+'?q='+q+'&fields=files(id,name,appProperties,modifiedTime)&pageSize=200')).json();
+ const j=await(await g(API+'?q='+q+'&fields=files(id,name,appProperties,modifiedTime,owners(displayName),lastModifyingUser(displayName))&pageSize=200')).json();
  const ids=new Set(j.files.map(r=>r.id));
  S.docs=S.docs.filter(d=>!d.driveId||ids.has(d.driveId));
  for(const r of j.files){const p=r.appProperties||{},ex=S.docs.find(d=>d.driveId===r.id);
+  const by=nm(r.owners&&r.owners[0]),ed=nm(r.lastModifyingUser);if(ex){ex.by=by;ex.ed=ed}
   if(ex&&ex.mt===r.modifiedTime)continue;
   const b=new Uint8Array(await(await g(API+'/'+r.id+'?alt=media')).arrayBuffer());
   const v=p.vehicle||'FROM DRIVE';if(!S.vehicles.includes(v))S.vehicles.push(v);
-  if(ex){Object.assign(ex,{bytes:b,mt:r.modifiedTime,vehicle:v,type:p.type||ex.type,expiry:p.expiry||'',name:r.name})}
-  else S.docs.push({id:uid(),driveId:r.id,vehicle:v,type:p.type||'Other',expiry:p.expiry||'',name:r.name,bytes:b,mt:r.modifiedTime})}
+  if(ex){Object.assign(ex,{by,ed,bytes:b,mt:r.modifiedTime,vehicle:v,type:p.type||ex.type,expiry:p.expiry||'',name:r.name})}
+  else S.docs.push({id:uid(),driveId:r.id,vehicle:v,type:p.type||'Other',expiry:p.expiry||'',name:r.name,bytes:b,by,ed,mt:r.modifiedTime})}
  if(!S.cur||!S.vehicles.includes(S.cur))S.cur=S.vehicles[0]||null;
  persist();home();$('drv').textContent='Sync Drive now';alert_('Synced with the shared Drive folder. Colleagues can sync after you share that folder with them in Google Drive.')}
  catch(e){alert_(e.message==='404'?'That folder was not found or you have no access to it.':e.message==='403'?'Drive refused this. Check you have access to the folder and that the Drive API is enabled.':'Drive sync failed. Check the Client ID, test users and authorised origin.')}}
@@ -192,6 +200,29 @@ $('usef').onclick=async()=>{const t=$('fid').value.trim(),m=t.match(/folders\/([
  if(!m){alert_('Paste the full Google Drive folder link.');return}
  S.folderId=m[1];folder=null;S.docs=S.docs.filter(d=>!d.driveId);persist();home();sync()};
 $('drv').onclick=sync;
+async function share(d){
+ try{const f=new File([d.bytes],d.name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:d.name,text:d.vehicle+' - '+d.type});return}
+ }catch(e){if(e.name==='AbortError')return}
+ window.scrollTo(0,0);
+ if(d.driveId){window.open('https://wa.me/?text='+encodeURIComponent(d.name+' ('+d.vehicle+') https://drive.google.com/file/d/'+d.driveId+'/view'),'_blank');alert_('WhatsApp opened with a Drive link. The person needs access to your Drive folder to open it.');return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d.bytes],{type:'application/pdf'}));a.download=d.name;a.click();
+ alert_('This device cannot share files directly, so the PDF was downloaded. Attach it in WhatsApp.')}
+$('q').oninput=home;
+function renderAlerts(){
+ const al=S.docs.filter(d=>d.expiry).map(d=>({d,days:Math.ceil((new Date(d.expiry)-new Date())/864e5)})).filter(x=>x.days<=30).sort((a,b)=>a.days-b.days);
+ $('alerts').innerHTML=al.length?'<h3>Needs attention ('+al.length+')</h3>'+al.map(x=>`<div class="doc"><div><b>${esc(x.d.vehicle)} · ${esc(x.d.type)}</b><small>${esc(x.d.name)}</small> ${badge(x.d.expiry)}</div><button data-g="${esc(x.d.vehicle)}">Show</button></div>`).join(''):''}
+$('alerts').onclick=e=>{const v=e.target.dataset.g;if(v){S.cur=v;$('q').value='';home();$('list').scrollIntoView()}};
+$('zipb').onclick=async()=>{
+ const ds=S.docs.filter(d=>d.vehicle===S.cur);
+ if(!ds.length){alert_('No documents to download for this vehicle.');return}
+ if(!window.JSZip){alert_('The ZIP tool did not load. Check your internet and reload the page.');return}
+ const z=new JSZip(),used={};
+ ds.forEach(d=>{let n=(d.type+' - '+d.name).replace(/[\\/:*?"<>|]/g,'_');
+  if(used[n]){used[n]++;n=n.replace(/\.pdf$/i,'')+' ('+used[n]+').pdf'}else used[n]=1;z.file(n,d.bytes)});
+ const b=await z.generateAsync({type:'blob'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(b);a.download=S.cur.replace(/\s+/g,'_')+'-documents.zip';a.click();
+ alert_('Downloaded '+ds.length+' documents of '+S.cur+' as a ZIP file.')};
 DB.get().then(v=>{if(v)S=v;home()});home();
 </script>
 </body>
