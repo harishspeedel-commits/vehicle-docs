@@ -4,64 +4,144 @@
 <meta charset="utf-8">
 <title>Vehicle Docs</title>
 <meta name="claude:search" content="A mobile-friendly vehicle document organiser. Add vehicles, upload RC, insurance, pollution and licence PDFs or photos, track expiry dates, and edit PDF pages (rotate, delete, reorder, merge, add text). Runs in demo mode with local storage; Google Drive sync is a later step. Similar to a document wallet or DigiLocker for cars.">
+<meta name="theme-color" content="#1d4ed8">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <style>
-:root{--bg:#f3f1ec;--sf:#fff;--tx:#1d2a2a;--mu:#667373;--ac:#0d6b5f;--ac2:#e8f2ef;--bd:#d9d6cd;--rd:#b3261e;--am:#9a5b00;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121917;--sf:#1b2522;--tx:#e8efed;--mu:#97a8a4;--ac:#4fc3b0;--ac2:#1f3631;--bd:#33423e;--rd:#ff8a80;--am:#ffb74d;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#121917;--sf:#1b2522;--tx:#e8efed;--mu:#97a8a4;--ac:#4fc3b0;--ac2:#1f3631;--bd:#33423e;--rd:#ff8a80;--am:#ffb74d;color-scheme:dark}
-*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
-body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 "Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif}
-h1,h2,h3{font-family:"Bitter",Georgia,serif;margin:0;letter-spacing:-.01em}
-main{max-width:760px;margin:0 auto;padding:16px}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
-h1{font-size:1.5rem}
-.note{background:var(--ac2);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;font-size:.88rem;color:var(--mu);margin-bottom:14px}
+:root{--blue:#1d4ed8;--navy:#0b1f4b;--or:#ff7a1a;--bg:#f3f6fc;--tx:#0f1b3d;--mu:#5d6b88;--bd:#dbe3f3;--sh:0 6px 20px rgba(15,40,110,.09);color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;color:var(--tx);font:16px/1.5 Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:var(--bg) radial-gradient(900px 320px at 50% -80px,#dbe7ff 0%,transparent 70%) no-repeat}
+h1,h2,h3,p{margin:0}
+main{max-width:720px;margin:0 auto;padding:12px 14px 120px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{position:sticky;top:0;z-index:8;display:flex;justify-content:space-between;align-items:center;gap:10px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-radius:0 0 20px 20px;padding:12px 14px;margin:0 -14px 14px;box-shadow:var(--sh)}
+.brand{display:flex;align-items:center;gap:10px}.logo{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--or),#ff9d4d);color:#fff;display:grid;place-items:center}
+header h1{font-size:1.1rem;font-weight:800;letter-spacing:-.01em}header small{display:block;color:var(--mu);font-size:.75rem;margin-top:-2px}
+#drv{background:var(--blue);color:#fff;border:0;font-weight:700;border-radius:999px;padding:8px 14px;font-size:.85rem}
+.note{background:#eaf1ff;color:#24408f;border-radius:14px;padding:10px 14px;font-size:.88rem;margin-bottom:14px}
 button,input,select{font:inherit;color:var(--tx)}
-button{background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
-button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) button.p{color:#06231e}}
-button.d{color:var(--rd)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-input,select{background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;min-height:40px;max-width:100%}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
-.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
-.tabs button{white-space:nowrap}.tabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
-.doc{background:var(--sf);border:1px solid var(--bd);border-radius:10px;padding:12px;margin:8px 0;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
-.doc b{display:block}.doc small{color:var(--mu)}
-.badge{font-size:.8rem;padding:2px 8px;border-radius:99px;border:1px solid var(--bd)}
-.badge.x{color:var(--rd);border-color:var(--rd)}.badge.w{color:var(--am);border-color:var(--am)}
-.empty{color:var(--mu);text-align:center;padding:28px 8px;border:1px dashed var(--bd);border-radius:10px}
-.bar{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:8px 0;z-index:5;border-bottom:1px solid var(--bd)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:12px}
-.pg{background:var(--sf);border:2px solid var(--bd);border-radius:8px;padding:6px;text-align:center}
-.pg.sel{border-color:var(--ac)}.pg canvas{max-width:100%;height:auto;display:block;margin:0 auto 6px;cursor:pointer}
-.pg .a{display:flex;gap:4px;justify-content:center}.pg .a button{padding:2px 8px;min-height:32px}
-.view{overflow:auto;max-width:100%;margin-top:12px;border:1px solid var(--bd);border-radius:8px;background:var(--sf)}
-.view canvas{display:block}.view.t canvas{cursor:crosshair}
+button{background:#fff;border:1px solid var(--bd);color:var(--blue);border-radius:12px;padding:9px 14px;cursor:pointer;min-height:42px;font-weight:600}
+button:active{transform:scale(.97)}
+button.p{background:var(--blue);color:#fff;border-color:var(--blue)}button.d{color:#c2410c;border-color:#f6c9ad}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+input,select{background:#fff;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;min-height:44px;max-width:100%;width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.row input{flex:1;min-width:140px;width:auto}
+.card{background:#fff;border-radius:18px;padding:14px;box-shadow:var(--sh);margin-bottom:14px}
+.ph{margin:6px 0 14px}.ph h2{font-size:1.6rem;font-weight:800;letter-spacing:-.02em}.ph p{color:var(--mu);font-size:.92rem}
+.pgv{animation:in .25s ease}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.pgv{animation:none}}
+.hero{background:linear-gradient(135deg,#1d4ed8,#0b2a8a);color:#fff;border-radius:24px;padding:22px 20px;margin-bottom:16px;position:relative;overflow:hidden;box-shadow:0 12px 28px rgba(29,78,216,.3)}
+.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:150px;height:150px;border-radius:50%;background:rgba(255,122,26,.9)}
+.hero p{opacity:.85;font-size:.9rem}.hero h2{font-size:1.5rem;line-height:1.25;font-weight:800;margin:4px 0 14px;max-width:80%;position:relative;z-index:1}
+.hero .row{margin:0;position:relative;z-index:1}.hero button{border:0}
+.cta{background:var(--or);color:#fff;border-radius:999px;padding:10px 20px}.ghost{background:rgba(255,255,255,.18);color:#fff;border-radius:999px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:18px}
+.stat{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;background:#fff;border:0;border-radius:20px;padding:16px;box-shadow:var(--sh);color:var(--tx);font-weight:600;font-size:.9rem}
+.chip{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:#e8efff;color:var(--blue)}
+.stat:nth-child(even) .chip{background:#fff0e3;color:#ea6a0a}
+.stat .n{font-size:1.9rem;font-weight:800;line-height:1;letter-spacing:-.02em}
+.sec{font-size:1.05rem;font-weight:800}
+#alerts h3{font-size:1.05rem;font-weight:800;margin:4px 0 0}
+nav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom,0px));width:min(94%,460px);display:flex;align-items:center;background:#fff;border-radius:26px;padding:6px;box-shadow:0 10px 30px rgba(15,40,110,.22);z-index:9}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;border-radius:18px;color:var(--mu);min-height:54px;font-size:.7rem;padding:6px 2px;background:none;font-weight:700}
+nav button.on{background:#e8efff;color:var(--blue)}
+nav button[data-p=upload]{flex:none;width:58px;height:58px;min-height:58px;border-radius:50%;background:var(--or);color:#fff;margin:-26px 4px 0;box-shadow:0 8px 18px rgba(255,122,26,.45)}
+.search{position:relative;margin-bottom:10px}.search svg{position:absolute;left:12px;top:11px;color:var(--mu)}.search input{padding-left:42px;border-radius:999px;box-shadow:var(--sh);border:0}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px}.tabs button{white-space:nowrap;border-radius:999px;font-size:.88rem;min-height:38px}.tabs button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.between{justify-content:space-between}.hint{color:var(--mu);font-size:.85rem}
+.doc{display:grid;grid-template-columns:44px 1fr;gap:10px 12px;align-items:center;background:#fff;border-radius:18px;padding:14px;margin:10px 0;box-shadow:var(--sh)}
+.doc::before{content:"";width:44px;height:44px;border-radius:14px;background:#e8efff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d4ed8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5'/%3E%3C/svg%3E") center/22px no-repeat}
+.doc.ve::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d4ed8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 13l2-6h14l2 6v4H3zM7 17v2M17 17v2'/%3E%3C/svg%3E")}.doc.al::before{background-color:#fff0e3;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ea6a0a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4'/%3E%3C/svg%3E")}
+.doc.ve,.doc.al{grid-template-columns:44px 1fr auto}
+.doc .row{grid-column:1/-1;margin:2px 0 0}.doc .row button{flex:1;padding:8px 6px;font-size:.88rem}
+.doc b{display:block;word-break:break-word}.doc small{display:block;color:var(--mu);font-size:.82rem}
+.badge{display:inline-block;margin-top:4px;font-size:.75rem;padding:2px 10px;border-radius:999px;background:#e8efff;color:var(--blue);font-weight:700}
+.badge.x{background:#ffe1d1;color:#b93800}.badge.w{background:#fff0d6;color:#a35200}
+.empty{color:var(--mu);text-align:center;padding:28px 12px;border:2px dashed var(--bd);border-radius:18px;background:#fff}
+.f{display:block;margin-bottom:12px;font-size:.82rem;font-weight:700;color:var(--mu)}.f>*:last-child{margin-top:4px;font-weight:400}
+#up{width:100%;display:flex;flex-direction:column;align-items:center;gap:6px;padding:28px 14px;border:2px dashed var(--or);background:#fff8f2;color:#c2540a;border-radius:20px;font-weight:800}
+#up svg{width:34px;height:34px}#up small{font-weight:500;color:var(--mu)}
+.bar{position:sticky;top:0;background:rgba(255,255,255,.95);backdrop-filter:blur(8px);padding:10px;z-index:7;border-radius:0 0 18px 18px;box-shadow:var(--sh)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:14px}
+.pg{background:#fff;border:2px solid transparent;border-radius:16px;padding:8px;text-align:center;box-shadow:var(--sh)}.pg.sel{border-color:var(--or)}
+.pg canvas{max-width:100%;height:auto;display:block;margin:0 auto 6px;cursor:pointer;border-radius:8px}
+.pg .a{display:flex;gap:4px;justify-content:center}.pg .a button{padding:2px 8px;min-height:34px;border-radius:10px}
+.view{overflow:auto;max-width:100%;margin-top:14px;border-radius:16px;background:#fff;box-shadow:var(--sh)}.view canvas{display:block}.view.t canvas{cursor:crosshair}
+.row select{flex:1;width:auto;min-width:120px}.doc .row button{min-width:72px}
+.sheet{position:fixed;inset:0;background:rgba(11,31,75,.55);display:flex;align-items:flex-end;justify-content:center;z-index:30;padding:0}
+.sheetbox{background:#fff;width:min(100%,520px);border-radius:24px 24px 0 0;padding:18px;max-height:92vh;overflow:auto}
+.chk{display:flex;gap:12px;align-items:center;cursor:pointer}.chk input{width:22px;height:22px;min-height:0;flex:none;accent-color:var(--blue)}.chk small{display:block;color:var(--mu);font-weight:400}
+.dfields{margin-top:12px}.dc{margin-bottom:10px}.grp{font-size:1rem;font-weight:800;margin:18px 2px 0;color:var(--blue)}
+.mrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.mchip{display:inline-flex;align-items:center;background:#fff0e3;color:#a35200;border-radius:999px;padding:2px 4px 2px 12px;font-size:.85rem;font-weight:700}
+.mchip button{border:0;background:none;min-height:30px;color:#a35200;padding:0 8px;font-size:1.1rem}
+.viewonly .cta,.viewonly #addv,.viewonly #adddoc,.viewonly #rs,.viewonly nav button[data-p=upload],.viewonly button[data-o],.viewonly button[data-i],.viewonly button[data-x],.viewonly .mchip button{display:none!important}
 .hide{display:none}
-#alerts:not(:empty){border:1px solid var(--am);border-radius:10px;padding:8px 12px;margin-bottom:14px;background:var(--sf)}
-#alerts h3{font-size:1.05rem;margin:2px 0}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Vehicle Docs</h1><button id="drv" >Connect Google Drive</button></header>
+<header><div class="brand"><span class="logo"><svg viewBox="0 0 24 24"><path d="M3 13l2-6h14l2 6v4H3zM7 17v2M17 17v2"/></svg></span><div><h1>Vehicle Docs</h1><small id="hsub">Your papers, always up to date</small></div></div><button id="drv">Connect Drive</button></header>
 <div class="note" id="note">Files are saved in this browser. Tap Connect Google Drive to also keep them in your Drive folder “Vehicle Documents”.</div>
 <section id="home">
-  <div id="alerts"></div>
-  <div class="row"><input id="fid" placeholder="Shared Drive folder link" style="flex:1;min-width:200px"><button id="usef">Use this folder</button></div>
-  <div class="row"><input id="vn" placeholder="Vehicle, e.g. TN 09 AB 1234"><button class="p" id="addv">Add vehicle</button></div>
-  <input id="q" type="search" placeholder="Search by name, vehicle or type" style="width:100%;margin-top:6px">
-  <div class="tabs" id="tabs" style="margin-top:8px"></div>
-  <div class="row">
-    <select id="ty"><option>RC book</option><option>Insurance</option><option>Pollution (PUC)</option><option>Driving licence</option><option>Service record</option><option>Other</option></select>
-    <label>Expiry <input type="date" id="ex"></label>
-  </div>
-  <div class="row"><button class="p" id="up">Upload PDF or photo</button><button id="zipb">Download all (ZIP)</button><input type="file" id="fi" accept="application/pdf,image/*" multiple class="hide"></div>
-  <div id="list"></div>
+<div class="pgv" id="p-home">
+ <div class="hero"><p>Welcome back</p><h2>All your vehicle papers in one place</h2>
+  <div class="row"><button class="cta" data-go="upload">Add vehicle</button><button class="ghost" data-go="search">Search</button></div></div>
+ <div class="stats">
+  <button class="stat" data-go="vehicles"><span class="chip"><svg viewBox="0 0 24 24"><path d="M3 13l2-6h14l2 6v4H3zM7 17v2M17 17v2"/></svg></span><span class="n" id="st-v">0</span>Vehicles</button>
+  <button class="stat" data-go="docs"><span class="chip"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/></svg></span><span class="n" id="st-d">0</span>Documents</button>
+  <button class="stat" data-go="alerts"><span class="chip"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4"/></svg></span><span class="n" id="st-a">0</span>Needs attention</button>
+  <button class="stat" data-go="drive"><span class="chip"><svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 11a3.5 3.5 0 0 1-1 7z"/></svg></span><span class="n" style="font-size:1.2rem;padding:6px 0">Sync</span>Google Drive</button>
+ </div>
+ <div id="alerts"></div>
+</div>
+<div class="pgv hide" id="p-vehicles"><div class="ph"><h2>Vehicles</h2><p>Add a vehicle, then store its papers.</p></div>
+ <button class="p" id="addv" style="width:100%;margin-bottom:6px">+ Add vehicle and documents</button>
+ <div id="vlist"></div>
+</div>
+<div class="pgv hide" id="p-docs"><div class="ph"><h2>Documents</h2><p>Search, share and edit your PDFs.</p></div>
+ <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="q" type="search" placeholder="Search name, vehicle or type"></div>
+ <div class="tabs" id="tabs"></div>
+ <div class="row"><select id="ft" aria-label="Filter by type"></select><select id="so" aria-label="Sort"><option value="type">By document type</option><option value="new">Newest first</option><option value="exp">Expiry soonest</option><option value="az">Name A to Z</option></select></div>
+ <div id="miss"></div>
+ <div class="row"><button class="p" id="adddoc">+ Add documents</button><button id="zipb">Download as one PDF</button><button id="wabtn">Share on WhatsApp</button></div>
+ <label class="chk" style="margin:2px 2px 8px"><input type="checkbox" id="hist"><span>Show history (old versions)</span></label>
+ <div id="list"></div>
+</div>
+<div class="pgv hide" id="p-upload"><div class="ph"><h2>Add vehicle</h2><p>Enter the number, tick the documents you have, then save everything at once.</p></div>
+ <div class="card"><label class="f" style="margin:0">Vehicle number<input id="vno" list="vl" placeholder="e.g. TN22EC5803" autocapitalize="characters" autocomplete="off"></label>
+  <datalist id="vl"></datalist><p class="hint" style="margin-top:8px">If the vehicle already exists, the new documents are added to it.</p></div>
+ <div id="dform"></div>
+ <button class="p" id="vsave" style="width:100%;margin-top:4px">Save vehicle and documents</button>
+ <p id="vmsg" class="hint" style="color:#b93800;margin-top:8px"></p>
+</div>
+<div class="pgv hide" id="p-alerts"><div class="ph"><h2>Needs attention</h2><p>Expired or due soon. Pick a time range.</p></div>
+ <div class="tabs" id="achips"></div>
+ <div class="row"><button class="p" id="rpdf">Expiry report (PDF)</button><button id="rcsv">Expiry report (Excel)</button></div>
+ <div id="alerts2"></div></div>
+<div class="pgv hide" id="p-drive"><div class="ph"><h2>Drive and settings</h2><p>Shared folder, backup and app lock.</p></div>
+ <div class="card"><p style="margin-bottom:10px;color:var(--mu);font-size:.92rem">Connect once, then everyone using the same folder sees the same documents. Tap Sync to get the latest.</p>
+  <button class="p" id="drv2" style="width:100%">Connect Google Drive</button></div>
+ <div class="card"><label class="f" style="margin:0">Shared folder link<div class="row" style="margin:4px 0 0"><input id="fid" placeholder="Paste the Drive folder link"><button id="usef">Use folder</button></div></label></div>
+ <div class="card"><h3 class="sec">Colleague access</h3><p class="hint" style="margin-top:4px">In Google Drive, share the folder as <b>Viewer</b> (can only see, share and print) or <b>Editor</b> (can add, edit and delete). After a colleague taps Sync, the app hides the edit buttons for viewers automatically.</p></div>
+ <div class="card"><h3 class="sec">Install on phone</h3><p class="hint" style="margin:4px 0 8px">Open Vehicle Docs from your home screen like a normal app. Android Chrome: menu, then Install app. iPhone Safari: Share, then Add to Home Screen.</p><button id="inst" class="p hide">Install app</button></div>
+ <div class="card"><h3 class="sec">Backup</h3><p class="hint" style="margin:4px 0 8px">Save every vehicle and PDF in one ZIP file, or restore from one.</p>
+  <div class="row" style="margin:0"><button id="bk">Download backup</button><button id="rs">Restore backup</button><input type="file" id="rf" accept=".zip,application/zip" class="hide"></div></div>
+ <div class="card"><h3 class="sec">App lock</h3><p class="hint" style="margin:4px 0 8px">Ask for a 4-digit PIN when the app opens on this device.</p>
+  <div class="row" style="margin:0"><input id="pin" type="password" inputmode="numeric" maxlength="4" placeholder="New 4-digit PIN"><button id="pinset" class="p">Set PIN</button><button id="pinoff" class="d">Remove</button></div></div>
+</div>
+<nav id="nav">
+ <button data-p="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+ <button data-p="vehicles"><svg viewBox="0 0 24 24"><path d="M3 13l2-6h14l2 6v4H3zM7 17v2M17 17v2"/></svg>Vehicles</button>
+ <button data-p="upload" aria-label="Add vehicle"><svg viewBox="0 0 24 24" style="width:28px;height:28px"><path d="M12 5v14M5 12h14"/></svg></button>
+ <button data-p="docs"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5"/></svg>Docs</button>
+ <button data-p="alerts"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M10 21h4"/></svg>Alerts</button>
+</nav>
 </section>
 <section id="ed" class="hide">
   <div class="bar">
@@ -78,11 +158,24 @@ input,select{background:var(--sf);border:1px solid var(--bd);border-radius:8px;p
   <div class="view hide" id="vw"><canvas id="big"></canvas></div>
   <div class="grid" id="gr"></div>
 </section>
+<div id="sheet" class="sheet hide"><div class="sheetbox"><h3 class="sec" style="margin-bottom:10px">Document details</h3>
+ <label class="f">Name<input id="dn"></label>
+ <label class="f">Type<select id="dt"></select></label>
+ <label class="f">Expiry date<input type="date" id="de"></label>
+ <label class="f">Renewal cost (₹)<input id="dc" inputmode="numeric"></label>
+ <label class="f">Notes<input id="dm" placeholder="e.g. policy number"></label>
+ <p id="dmsg" class="hint" style="color:#b93800"></p>
+ <div class="row"><button class="p" id="dsave" style="flex:1">Save</button><button id="dcancel" style="flex:1">Cancel</button></div></div></div>
+<div id="lock" class="sheet hide" style="align-items:center"><div class="sheetbox" style="border-radius:24px;margin:0 16px;text-align:center"><h3 class="sec" style="margin-bottom:10px">Enter PIN</h3>
+ <input id="lpin" type="password" inputmode="numeric" maxlength="4" style="text-align:center;font-size:1.4rem;letter-spacing:.4em"><div class="row"><button class="p" id="lgo" style="flex:1">Unlock</button></div><p id="lmsg" class="hint"></p></div></div>
 </main>
 <script>
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const {PDFDocument,degrees,rgb,StandardFonts}=PDFLib;
 const $=id=>document.getElementById(id);
+const VD=['RC book','Insurance','FC (Fitness)','Pollution (PUC)','State permit','National permit','Temporary permit'];
+const TYPES=VD.concat(['Driving licence','Service record','Other']);
+const ord=t=>{const i=TYPES.indexOf(t);return i<0?99:i};
 let S={vehicles:[],docs:[],cur:null},cur=null,bytes=null,sel=0,tmode=false,scale=1.4;
 // storage (IndexedDB, falls back to memory)
 const DB={open(){return new Promise((r,j)=>{try{const q=indexedDB.open('vdocs',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)}catch(e){j(e)}})},
@@ -96,32 +189,34 @@ function badge(d){if(!d)return'';const days=Math.ceil((new Date(d)-new Date())/8
  if(days<=30)return`<span class="badge w">Expires in ${days} days</span>`;
  return`<span class="badge">Valid until ${d}</span>`}
 function home(){
+ if(!S.cur&&S.vehicles.length)S.cur=S.vehicles[0];
+ document.body.classList.toggle('viewonly',S.role==='view');
+ $('hsub').textContent=S.role==='view'?'View only access':'Your papers, always up to date';
  renderAlerts();
+ $('st-v').textContent=S.vehicles.length;$('st-d').textContent=S.docs.filter(d=>!d.hist).length;
+ $('vlist').innerHTML=S.vehicles.length?S.vehicles.map(v=>`<div class="doc ve"><div><b>${esc(v)}</b><small>${S.docs.filter(d=>d.vehicle===v&&!d.hist).length} documents</small></div><button class="p" data-vv="${esc(v)}">View documents</button></div>`).join(''):'<div class="empty">No vehicles yet. Add your first vehicle above.</div>';
+ $('vl').innerHTML=S.vehicles.map(v=>`<option value="${esc(v)}">`).join('');
+ const miss=(S.cur&&!($('q').value||'').trim())?VD.filter(t=>!S.docs.some(d=>d.vehicle===S.cur&&d.type===t&&!d.hist)&&!((S.na||{})[S.cur]||[]).includes(t)):[];
+ $('miss').innerHTML=miss.length?`<div class="card"><b>Not uploaded yet</b><div class="mrow">${miss.map(t=>`<span class="mchip">${t}<button data-na="${t}" aria-label="Not needed for this vehicle">×</button></span>`).join('')}</div><p class="hint" style="margin-top:6px">Tap × if a document is not needed for this vehicle.</p></div>`:'';
  if(S.folderId&&document.activeElement!==$('fid'))$('fid').value='https://drive.google.com/drive/folders/'+S.folderId;
  $('tabs').innerHTML=S.vehicles.map(v=>`<button class="${v===S.cur?'on':''}" data-v="${v}">${v}</button>`).join('');
- const qq=($('q').value||'').trim().toLowerCase();const ds=qq?S.docs.filter(d=>(d.name+' '+d.vehicle+' '+d.type+' '+(d.by||'')).toLowerCase().includes(qq)):S.docs.filter(d=>d.vehicle===S.cur);
+ const qq=($('q').value||'').trim().toLowerCase();let ds=qq?S.docs.filter(d=>(d.name+' '+d.vehicle+' '+d.type+' '+(d.by||'')).toLowerCase().includes(qq)):S.docs.filter(d=>d.vehicle===S.cur);
+ ds=ds.filter(d=>!d.hist||$('hist').checked);const ft=$('ft').value,so=$('so').value;if(ft)ds=ds.filter(d=>d.type===ft);
+ ds=ds.slice().sort(so==='type'?(a,b)=>ord(a.type)-ord(b.type)||(b.at||0)-(a.at||0):so==='exp'?(a,b)=>(a.expiry||'9999').localeCompare(b.expiry||'9999'):so==='az'?(a,b)=>a.name.localeCompare(b.name):(a,b)=>(b.at||0)-(a.at||0));
  $('list').innerHTML=!S.cur&&!qq?'<div class="empty">Add your first vehicle above to start storing documents.</div>':
-  ds.length?ds.map(d=>`<div class="doc"><div><b>${esc(d.name)}</b><small>${qq?esc(d.vehicle)+' · ':''}${esc(d.type)}${d.by?' · Uploaded by '+esc(d.by):''}${d.ed&&d.ed!==d.by?' · Edited by '+esc(d.ed):''}</small> ${badge(d.expiry)}</div><div class="row" style="margin:0"><button data-s="${d.id}">Share</button><button data-o="${d.id}" class="p">Open and edit</button><button data-x="${d.id}" class="d">Delete</button></div></div>`).join(''):
+  ds.length?ds.map((d,i)=>(so==='type'&&(i===0||ds[i-1].type!==d.type)?`<h3 class="grp">${esc(d.type)}</h3>`:'')+`<div class="doc"><div><b>${esc(d.name)}</b><small>${qq?esc(d.vehicle)+' · ':''}${esc(d.type)}${d.hist?' · Old version':''}${d.by?' · Uploaded by '+esc(d.by):''}${d.ed&&d.ed!==d.by?' · Edited by '+esc(d.ed):''}</small>${d.cost?`<small>Renewal cost: ₹${esc(String(d.cost))}</small>`:''}${d.notes?`<small>${esc(d.notes)}</small>`:''} ${d.hist?'':badge(d.expiry)}</div><div class="row" style="margin:0"><button data-s="${d.id}">Share</button><button data-o="${d.id}" class="p">Edit PDF</button><button data-i="${d.id}">Details</button><button data-r="${d.id}">View / Print</button><button data-x="${d.id}" class="d">Delete</button></div></div>`).join(''):
   (qq?'<div class="empty">No matching documents.</div>':'<div class="empty">No documents for this vehicle yet. Upload a PDF or take a photo of a document.</div>');
 }
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-$('addv').onclick=()=>{const v=$('vn').value.trim().toUpperCase();if(!v)return;if(!S.vehicles.includes(v))S.vehicles.push(v);S.cur=v;$('vn').value='';persist();home()};
+$('addv').onclick=()=>go('upload');
 $('tabs').onclick=e=>{const v=e.target.dataset.v;if(v){S.cur=v;home()}};
-$('up').onclick=()=>{if(!S.cur){alert_('Add a vehicle first.');return}$('fi').click()};
-function alert_(t){$('note').textContent=t}
-$('fi').onchange=async e=>{
- for(const f of e.target.files){
-  try{let b;
-   if(f.type==='application/pdf')b=new Uint8Array(await f.arrayBuffer());
-   else{const pd=await PDFDocument.create();const ib=new Uint8Array(await f.arrayBuffer());
-    const img=f.type==='image/png'?await pd.embedPng(ib):await pd.embedJpg(ib);
-    const p=pd.addPage([img.width,img.height]);p.drawImage(img,{x:0,y:0,width:img.width,height:img.height});b=await pd.save()}
-   S.docs.push({id:uid(),vehicle:S.cur,type:$('ty').value,expiry:$('ex').value,name:f.name.replace(/\.\w+$/,'')+'.pdf',bytes:b});
-  }catch(err){alert_('Could not read '+f.name+'. Use a PDF, JPG or PNG file.')}
- }
- e.target.value='';persist();home();if(tok)sync();};
+function alert_(t){$('note').textContent=t;window.scrollTo({top:0,behavior:'smooth'})}
+
 $('list').onclick=async e=>{
  const o=e.target.dataset.o,x=e.target.dataset.x,sh=e.target.dataset.s;if(sh){share(S.docs.find(d=>d.id===sh));return}
+ const di=e.target.dataset.i,pr=e.target.dataset.r;
+ if(di){openDetails(S.docs.find(d=>d.id===di));return}
+ if(pr){printDoc(S.docs.find(d=>d.id===pr));return}
  if(x){if(e.target.dataset.c){const dd=S.docs.find(d=>d.id===x);S.docs=S.docs.filter(d=>d.id!==x);persist();home();if(dd&&dd.driveId&&tok)g('https://www.googleapis.com/drive/v3/files/'+dd.driveId,{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{"trashed":true}'}).catch(()=>{})}else{e.target.textContent='Tap again to delete';e.target.dataset.c=1}}
  if(o){cur=S.docs.find(d=>d.id===o);bytes=cur.bytes.slice();sel=0;$('en').textContent=cur.name;$('home').classList.add('hide');$('ed').classList.remove('hide');await draw()}};
 // editor
@@ -174,16 +269,17 @@ async function getFolder(){if(S.folderId)return S.folderId;if(folder)return fold
  const q=encodeURIComponent("name='Vehicle Documents' and mimeType='application/vnd.google-apps.folder' and trashed=false");
  let j=await(await g(API+'?q='+q+'&fields=files(id)')).json();if(j.files[0])return folder=S.folderId=j.files[0].id;
  j=await(await g(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Vehicle Documents',mimeType:'application/vnd.google-apps.folder'})})).json();return folder=S.folderId=j.id}
-async function push(d){const meta={name:d.name,appProperties:{vehicle:d.vehicle,type:d.type,expiry:d.expiry||''}};if(!d.driveId)meta.parents=[await getFolder()];
+async function push(d){const meta={name:d.name,description:d.notes||'',appProperties:{vehicle:d.vehicle,type:d.type,expiry:d.expiry||'',cost:String(d.cost||''),hist:d.hist?'1':''}};if(!d.driveId)meta.parents=[await getFolder()];
  const b=new Blob(['--X\r\nContent-Type: application/json\r\n\r\n',JSON.stringify(meta),'\r\n--X\r\nContent-Type: application/pdf\r\n\r\n',new Uint8Array(d.bytes),'\r\n--X--']);
  const r=await g('https://www.googleapis.com/upload/drive/v3/files'+(d.driveId?'/'+d.driveId:'')+'?uploadType=multipart&fields=id,modifiedTime,owners(displayName),lastModifyingUser(displayName)',{method:d.driveId?'PATCH':'POST',headers:{'Content-Type':'multipart/related; boundary=X'},body:b});
- const o=await r.json();d.driveId=o.id;d.mt=o.modifiedTime;d.by=nm(o.owners&&o.owners[0])||d.by;d.ed=nm(o.lastModifyingUser)||d.ed}
+ const o=await r.json();d.driveId=o.id;d.mt=o.modifiedTime;d.dirty=false;d.by=nm(o.owners&&o.owners[0])||d.by;d.ed=nm(o.lastModifyingUser)||d.ed}
 function nm(u){return u&&u.displayName?u.displayName:''}
 async function sync(){alert_('Syncing with Google Drive…');
  try{const f=await getFolder();
- for(const d of S.docs.filter(d=>!d.driveId))await push(d);
+ try{const c=await(await g(API+'/'+f+'?fields=capabilities(canEdit)')).json();S.role=c.capabilities&&c.capabilities.canEdit===false?'view':'edit'}catch(e){}
+ if(S.role!=='view')for(const d of S.docs.filter(d=>!d.driveId||d.dirty))await push(d);
  const q=encodeURIComponent("'"+f+"' in parents and trashed=false and mimeType='application/pdf'");
- const j=await(await g(API+'?q='+q+'&fields=files(id,name,appProperties,modifiedTime,owners(displayName),lastModifyingUser(displayName))&pageSize=200')).json();
+ const j=await(await g(API+'?q='+q+'&fields=files(id,name,description,appProperties,modifiedTime,owners(displayName),lastModifyingUser(displayName))&pageSize=200')).json();
  const ids=new Set(j.files.map(r=>r.id));
  S.docs=S.docs.filter(d=>!d.driveId||ids.has(d.driveId));
  for(const r of j.files){const p=r.appProperties||{},ex=S.docs.find(d=>d.driveId===r.id);
@@ -191,15 +287,15 @@ async function sync(){alert_('Syncing with Google Drive…');
   if(ex&&ex.mt===r.modifiedTime)continue;
   const b=new Uint8Array(await(await g(API+'/'+r.id+'?alt=media')).arrayBuffer());
   const v=p.vehicle||'FROM DRIVE';if(!S.vehicles.includes(v))S.vehicles.push(v);
-  if(ex){Object.assign(ex,{by,ed,bytes:b,mt:r.modifiedTime,vehicle:v,type:p.type||ex.type,expiry:p.expiry||'',name:r.name})}
-  else S.docs.push({id:uid(),driveId:r.id,vehicle:v,type:p.type||'Other',expiry:p.expiry||'',name:r.name,bytes:b,by,ed,mt:r.modifiedTime})}
+  if(ex){Object.assign(ex,{by,ed,bytes:b,mt:r.modifiedTime,vehicle:v,type:p.type||ex.type,expiry:p.expiry||'',name:r.name,cost:p.cost||'',notes:r.description||'',hist:p.hist==='1'})}
+  else S.docs.push({id:uid(),driveId:r.id,vehicle:v,type:p.type||'Other',expiry:p.expiry||'',name:r.name,cost:p.cost||'',notes:r.description||'',hist:p.hist==='1',bytes:b,by,ed,mt:r.modifiedTime})}
  if(!S.cur||!S.vehicles.includes(S.cur))S.cur=S.vehicles[0]||null;
- persist();home();$('drv').textContent='Sync Drive now';alert_('Synced with the shared Drive folder. Colleagues can sync after you share that folder with them in Google Drive.')}
+ persist();home();$('drv').textContent=$('drv2').textContent='Sync Drive now';alert_('Synced with the shared Drive folder. Colleagues can sync after you share that folder with them in Google Drive.')}
  catch(e){alert_(e.message==='404'?'That folder was not found or you have no access to it.':e.message==='403'?'Drive refused this. Check you have access to the folder and that the Drive API is enabled.':'Drive sync failed. Check the Client ID, test users and authorised origin.')}}
 $('usef').onclick=async()=>{const t=$('fid').value.trim(),m=t.match(/folders\/([\w-]+)/)||t.match(/[?&]id=([\w-]+)/)||t.match(/^([\w-]{20,})$/);
  if(!m){alert_('Paste the full Google Drive folder link.');return}
  S.folderId=m[1];folder=null;S.docs=S.docs.filter(d=>!d.driveId);persist();home();sync()};
-$('drv').onclick=sync;
+$('drv').onclick=sync;$('drv2').onclick=sync;
 async function share(d){
  try{const f=new File([d.bytes],d.name,{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:d.name,text:d.vehicle+' - '+d.type});return}
@@ -209,20 +305,135 @@ async function share(d){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d.bytes],{type:'application/pdf'}));a.download=d.name;a.click();
  alert_('This device cannot share files directly, so the PDF was downloaded. Attach it in WhatsApp.')}
 $('q').oninput=home;
+let alertDays=30;
 function renderAlerts(){
- const al=S.docs.filter(d=>d.expiry).map(d=>({d,days:Math.ceil((new Date(d.expiry)-new Date())/864e5)})).filter(x=>x.days<=30).sort((a,b)=>a.days-b.days);
- $('alerts').innerHTML=al.length?'<h3>Needs attention ('+al.length+')</h3>'+al.map(x=>`<div class="doc"><div><b>${esc(x.d.vehicle)} · ${esc(x.d.type)}</b><small>${esc(x.d.name)}</small> ${badge(x.d.expiry)}</div><button data-g="${esc(x.d.vehicle)}">Show</button></div>`).join(''):''}
-$('alerts').onclick=e=>{const v=e.target.dataset.g;if(v){S.cur=v;$('q').value='';home();$('list').scrollIntoView()}};
-$('zipb').onclick=async()=>{
- const ds=S.docs.filter(d=>d.vehicle===S.cur);
- if(!ds.length){alert_('No documents to download for this vehicle.');return}
- if(!window.JSZip){alert_('The ZIP tool did not load. Check your internet and reload the page.');return}
- const z=new JSZip(),used={};
- ds.forEach(d=>{let n=(d.type+' - '+d.name).replace(/[\\/:*?"<>|]/g,'_');
-  if(used[n]){used[n]++;n=n.replace(/\.pdf$/i,'')+' ('+used[n]+').pdf'}else used[n]=1;z.file(n,d.bytes)});
+ const all=S.docs.filter(d=>d.expiry&&!d.hist).map(d=>({d,days:Math.ceil((new Date(d.expiry)-new Date())/864e5)})).sort((a,b)=>a.days-b.days);
+ const al=all.filter(x=>x.days<=30),pg=all.filter(x=>x.days<=alertDays);
+ const row=x=>`<div class="doc al"><div><b>${esc(x.d.vehicle)} · ${esc(x.d.type)}</b><small>${esc(x.d.name)}</small> ${badge(x.d.expiry)}</div><button data-g="${esc(x.d.vehicle)}">Show</button></div>`;
+ $('alerts').innerHTML=al.length?'<h3>Needs attention ('+al.length+')</h3>'+al.slice(0,3).map(row).join(''):'';
+ $('achips').innerHTML=[7,15,30,60].map(n=>`<button class="${n===alertDays?'on':''}" data-ad="${n}">${n} days</button>`).join('');
+ $('alerts2').innerHTML=pg.length?pg.map(row).join(''):'<div class="empty">Nothing is expired or due in the next '+alertDays+' days.</div>';
+ $('st-a').textContent=al.length}
+const gh=e=>{const v=e.target.dataset.g;if(v){S.cur=v;$('q').value='';home();go('docs')}};
+$('alerts').onclick=gh;$('alerts2').onclick=gh;
+$('vlist').onclick=e=>{const v=e.target.dataset.vv;if(v){S.cur=v;$('q').value='';home();go('docs')}};
+
+const PAGES=['home','vehicles','docs','upload','alerts','drive'];
+function go(p){if(!PAGES.includes(p))p='home';
+ PAGES.forEach(x=>$('p-'+x).classList.toggle('hide',x!==p));
+ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+ if(location.hash!=='#'+p)location.hash=p;window.scrollTo(0,0)}
+document.addEventListener('click',e=>{const t=e.target.closest('[data-p],[data-go]');if(!t)return;
+ const p=t.dataset.p||t.dataset.go;if(p==='search'){go('docs');$('q').focus()}else go(p)});
+window.addEventListener('hashchange',()=>go(location.hash.slice(1)));
+go(location.hash.slice(1)||'home');
+$('ft').innerHTML='<option value="">All types</option>'+TYPES.map(t=>`<option>${t}</option>`).join('');
+$('dt').innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');$('ft').onchange=$('so').onchange=home;
+function printDoc(d){const u=URL.createObjectURL(new Blob([d.bytes],{type:'application/pdf'}));window.open(u,'_blank')}
+let det=null;
+function openDetails(d){det=d;$('dn').value=d.name.replace(/\.pdf$/i,'');$('dt').value=d.type;$('de').value=d.expiry||'';$('dc').value=d.cost||'';$('dm').value=d.notes||'';$('sheet').classList.remove('hide')}
+$('dcancel').onclick=()=>$('sheet').classList.add('hide');
+$('dsave').onclick=async()=>{const d=det;if(!d)return;if(VD.slice(1).includes($('dt').value)&&!$('de').value){$('dmsg').textContent='Expiry date is required for this document type.';return}$('dmsg').textContent='';
+ d.name=($('dn').value.trim()||'document')+'.pdf';d.type=$('dt').value;d.expiry=$('de').value;d.cost=$('dc').value.trim();d.notes=$('dm').value.trim();d.dirty=true;
+ $('sheet').classList.add('hide');persist();home();
+ if(tok){try{await push(d);persist()}catch(e){alert_('Saved here, but the Drive update failed. Tap Sync Drive now.')}}};
+$('bk').onclick=async()=>{if(!window.JSZip){alert_('The ZIP tool did not load. Check your internet and reload.');return}
+ const z=new JSZip(),meta=[];
+ S.docs.forEach((d,i)=>{const fn='files/'+i+'.pdf';z.file(fn,d.bytes);meta.push({f:fn,vehicle:d.vehicle,type:d.type,expiry:d.expiry||'',name:d.name,cost:d.cost||'',notes:d.notes||'',hist:d.hist?1:0})});
+ z.file('data.json',JSON.stringify({vehicles:S.vehicles,docs:meta}));
  const b=await z.generateAsync({type:'blob'}),a=document.createElement('a');
- a.href=URL.createObjectURL(b);a.download=S.cur.replace(/\s+/g,'_')+'-documents.zip';a.click();
- alert_('Downloaded '+ds.length+' documents of '+S.cur+' as a ZIP file.')};
+ a.href=URL.createObjectURL(b);a.download='vehicle-docs-backup-'+new Date().toISOString().slice(0,10)+'.zip';a.click();
+ alert_('Backup downloaded with '+S.docs.length+' documents.')};
+$('rs').onclick=()=>$('rf').click();
+$('rf').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const z=await JSZip.loadAsync(f),j=JSON.parse(await z.file('data.json').async('string'));let n=0;
+  for(const m of j.docs){const zf=z.file(m.f);if(!zf)continue;
+   if(S.docs.some(d=>d.name===m.name&&d.vehicle===m.vehicle&&d.type===m.type&&(d.expiry||'')===(m.expiry||'')))continue;
+   if(!S.vehicles.includes(m.vehicle))S.vehicles.push(m.vehicle);
+   S.docs.push({id:uid(),vehicle:m.vehicle,type:m.type,expiry:m.expiry,name:m.name,cost:m.cost,notes:m.notes,hist:!!m.hist,bytes:await zf.async('uint8array'),at:Date.now()});n++}
+  (j.vehicles||[]).forEach(v=>{if(!S.vehicles.includes(v))S.vehicles.push(v)});
+  persist();home();alert_('Restored '+n+' documents. Tap Sync Drive now to upload them to Drive.')}
+ catch(err){alert_('That file is not a valid backup ZIP.')}
+ e.target.value=''};
+async function hp(p){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('vd:'+p));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+$('lgo').onclick=async()=>{try{if(await hp($('lpin').value)===localStorage.getItem('vd_pin')){$('lock').classList.add('hide');$('lpin').value='';$('lmsg').textContent=''}else $('lmsg').textContent='Wrong PIN. Try again.'}catch(e){$('lmsg').textContent='Could not check the PIN.'}};
+$('lpin').onkeydown=e=>{if(e.key==='Enter')$('lgo').click()};
+$('pinset').onclick=async()=>{const p=$('pin').value;if(!/^\d{4}$/.test(p)){alert_('Enter exactly 4 digits.');return}
+ try{localStorage.setItem('vd_pin',await hp(p));$('pin').value='';alert_('PIN set. The app will ask for it when it opens on this device.')}catch(e){alert_('Could not save the PIN in this browser.')}};
+$('pinoff').onclick=()=>{try{localStorage.removeItem('vd_pin');alert_('PIN removed.')}catch(e){}};
+try{if(localStorage.getItem('vd_pin'))$('lock').classList.remove('hide')}catch(e){}
+function dl(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click()}
+const today=()=>new Date().toISOString().slice(0,10);
+async function vehPdf(v){
+ const ds=S.docs.filter(d=>d.vehicle===v&&!d.hist).sort((a,b)=>ord(a.type)-ord(b.type));if(!ds.length)return null;
+ const out=await PDFDocument.create();
+ for(const d of ds){const src=await PDFDocument.load(d.bytes);(await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p))}
+ return{bytes:await out.save(),n:ds.length}}
+$('zipb').onclick=async()=>{
+ if(!S.cur){alert_('Select a vehicle first.');return}
+ try{const r=await vehPdf(S.cur);if(!r){alert_('No documents to download for '+S.cur+'.');return}
+  dl(new Blob([r.bytes],{type:'application/pdf'}),S.cur.replace(/\s+/g,'')+'-documents.pdf');alert_('Downloaded one PDF with '+r.n+' documents of '+S.cur+'.')}
+ catch(e){alert_('Could not combine the documents into one PDF.')}};
+$('wabtn').onclick=async()=>{
+ if(!S.cur){alert_('Select a vehicle first.');return}
+ try{const r=await vehPdf(S.cur);if(!r){alert_('No documents to share for '+S.cur+'.');return}
+  const name=S.cur.replace(/\s+/g,'')+'-documents.pdf',f=new File([r.bytes],name,{type:'application/pdf'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name,text:S.cur+' documents'});return}
+  dl(f,name);window.open('https://wa.me/?text='+encodeURIComponent(S.cur+' documents'),'_blank');
+  alert_('This device cannot attach files directly. The PDF was downloaded; attach it in WhatsApp.')}
+ catch(e){if(e.name!=='AbortError')alert_('Could not prepare the PDF for sharing.')}};
+$('miss').onclick=e=>{const t=e.target.dataset.na;if(!t||!S.cur)return;S.na=S.na||{};(S.na[S.cur]=S.na[S.cur]||[]).push(t);persist();home()};
+$('achips').onclick=e=>{const n=+e.target.dataset.ad;if(n){alertDays=n;renderAlerts()}};
+const stat=x=>x.days<0?'Expired '+(-x.days)+' days ago':x.days+' days left';
+function repRows(){return S.docs.filter(d=>d.expiry&&!d.hist).map(d=>({v:d.vehicle,t:d.type,e:d.expiry,days:Math.ceil((new Date(d.expiry)-new Date())/864e5),c:d.cost||''})).sort((a,b)=>a.days-b.days)}
+$('rcsv').onclick=()=>{const r=repRows();if(!r.length){alert_('No documents with expiry dates yet.');return}
+ const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+ dl(new Blob(['\ufeffVehicle,Document,Expiry date,Status,Renewal cost\r\n'+r.map(x=>[x.v,x.t,x.e,stat(x),x.c].map(q).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'expiry-report-'+today()+'.csv')};
+$('rpdf').onclick=async()=>{const r=repRows();if(!r.length){alert_('No documents with expiry dates yet.');return}
+ try{const d=await PDFDocument.create(),f=await d.embedFont(StandardFonts.Helvetica),fb=await d.embedFont(StandardFonts.HelveticaBold);
+  const clean=t=>String(t).replace(/[^\x20-\x7E]/g,'?');let p,y;
+  const head=()=>{p=d.addPage([595,842]);y=800;p.drawText('Vehicle documents - expiry report',{x:40,y,size:16,font:fb,color:rgb(.11,.31,.85)});y-=16;
+   p.drawText('Generated '+today(),{x:40,y,size:9,font:f,color:rgb(.4,.4,.4)});y-=26;
+   [['Vehicle',40],['Document',150],['Expiry',290],['Status',370],['Cost (Rs.)',500]].forEach(([t,x])=>p.drawText(t,{x,y,size:10,font:fb}));
+   y-=6;p.drawLine({start:{x:40,y},end:{x:555,y},thickness:1,color:rgb(1,.48,.1)});y-=16};
+  head();
+  for(const x of r){if(y<50)head();const col=x.days<0?rgb(.72,.15,0):x.days<=30?rgb(.75,.4,0):rgb(0,0,0);
+   [[x.v,40],[x.t,150],[x.e,290],[stat(x),370],[x.c,500]].forEach(([t,xx])=>p.drawText(clean(t),{x:xx,y,size:10,font:f,color:col}));y-=18}
+  dl(new Blob([await d.save()],{type:'application/pdf'}),'expiry-report-'+today()+'.pdf')}
+ catch(e){alert_('Could not create the report PDF.')}};
+let dip=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;$('inst').classList.remove('hide')});
+$('inst').onclick=async()=>{if(!dip)return;dip.prompt();await dip.userChoice;dip=null;$('inst').classList.add('hide')};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+$('adddoc').onclick=()=>{$('vno').value=S.cur||'';go('upload')};
+function renderForm(){$('dform').innerHTML=VD.map(t=>`<div class="card dc" data-t="${t}"><label class="chk"><input type="checkbox" class="ck"><span><b>${t}</b><small>${t==='RC book'?'Expiry date optional':'Expiry date required'}</small></span></label><div class="dfields hide"><label class="f">File (PDF or photos)<input type="file" class="fl" accept="application/pdf,image/*" multiple></label><label class="f" style="margin:0">Expiry date${t==='RC book'?' (optional)':' *'}<input type="date" class="dx"></label></div></div>`).join('')}
+$('dform').onchange=e=>{if(e.target.classList.contains('ck'))e.target.closest('.dc').querySelector('.dfields').classList.toggle('hide',!e.target.checked)};
+renderForm();
+async function filesToPdf(files){
+ const out=await PDFDocument.create();
+ for(const f of files){const ib=new Uint8Array(await f.arrayBuffer());
+  if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){const src=await PDFDocument.load(ib);(await out.copyPages(src,src.getPageIndices())).forEach(p=>out.addPage(p))}
+  else{const img=f.type==='image/png'?await out.embedPng(ib):await out.embedJpg(ib);const p=out.addPage([img.width,img.height]);p.drawImage(img,{x:0,y:0,width:img.width,height:img.height})}}
+ return await out.save()}
+$('vsave').onclick=async()=>{
+ const err=t=>{$('vmsg').textContent=t};err('');
+ const v=($('vno').value||'').replace(/\s+/g,'').toUpperCase();
+ if(!v){err('Enter the vehicle number.');return}
+ const items=[];
+ for(const c of document.querySelectorAll('#dform .dc')){
+  if(!c.querySelector('.ck').checked)continue;
+  const t=c.dataset.t,fl=c.querySelector('.fl').files,ex=c.querySelector('.dx').value;
+  if(!fl.length){err('Choose a file for '+t+'.');return}
+  if(t!=='RC book'&&!ex){err('Expiry date is required for '+t+'.');return}
+  items.push({t,fl,ex})}
+ try{const old=S.vehicles.find(x=>x.replace(/\s+/g,'').toUpperCase()===v),veh=old||v;
+  const made=[];
+  for(const it of items)made.push({id:uid(),vehicle:veh,type:it.t,expiry:it.ex||'',name:veh+' - '+it.t+'.pdf',bytes:await filesToPdf(it.fl),at:Date.now()});
+  if(!old)S.vehicles.push(veh);
+  for(const m of made)S.docs.forEach(d=>{if(d.vehicle===veh&&d.type===m.type&&!d.hist){d.hist=true;d.dirty=true}});
+  S.docs.push(...made);S.cur=veh;
+  persist();home();renderForm();$('vno').value='';
+  alert_('Saved '+veh+' with '+made.length+' document'+(made.length===1?'':'s')+'.');go('docs');if(tok)sync()}
+ catch(e){err('Could not read one of the files. Use PDF, JPG or PNG files.')}};
 DB.get().then(v=>{if(v)S=v;home()});home();
 </script>
 </body>
