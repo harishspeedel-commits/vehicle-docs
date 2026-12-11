@@ -180,7 +180,7 @@ async function sync(){alert_('Syncing with Google Drive…');
   const v=p.vehicle||'FROM DRIVE';if(!S.vehicles.includes(v))S.vehicles.push(v);
   S.docs.push({id:uid(),driveId:r.id,vehicle:v,type:p.type||'Other',expiry:p.expiry||'',name:r.name,bytes:b})}
  if(!S.cur)S.cur=S.vehicles[0]||null;persist();home();$('drv').textContent='Sync Drive now';alert_('Synced with Google Drive folder “Vehicle Documents”.')}
- catch(e){alert_('Drive sync failed. Check the Client ID and that this page’s address is an authorised origin in Google Cloud.')}}
+ catch(e){alert_('Drive sync failed. Check the 65249125241-q9aouik9nhra8nv2lsbl4t23tpo4lppp.apps.googleusercontent.com and that this page’s address is an authorised origin in Google Cloud.')}}
 $('drv').onclick=sync;
 DB.get().then(v=>{if(v)S=v;home()});home();
 </script>
