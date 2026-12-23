@@ -272,7 +272,7 @@ $('dl').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createOb
 $('back').onclick=()=>{$('ed').classList.add('hide');$('home').classList.remove('hide');home()};
 const CLIENT_ID='65249125241-q9aouik9nhra8nv2lsbl4t23tpo4lppp.apps.googleusercontent.com';
 let tok=null,tokExp=0,folder=null,tc=null;
-let tokRej=null,syncing=false,lastSync=0;
+let tokRej=null,syncing=false,lastSync=0,cfolder=null;
 function getTok(mode){return new Promise((res,rej)=>{if(tok&&Date.now()<tokExp)return res(tok);
  if(!window.google||!google.accounts){return rej(new Error('Google sign-in did not load'))}
  tokRej=rej;
@@ -307,11 +307,12 @@ async function doSync(quiet){alert_('Syncing with Google Drive…',quiet);
   if(ex){Object.assign(ex,{by,ed,bytes:b,mt:r.modifiedTime,vehicle:v,type:p.type||ex.type,expiry:p.expiry||'',name:r.name,cost:p.cost||'',notes:r.description||'',hist:p.hist==='1'})}
   else S.docs.push({id:uid(),driveId:r.id,vehicle:v,type:p.type||'Other',expiry:p.expiry||'',name:r.name,cost:p.cost||'',notes:r.description||'',hist:p.hist==='1',bytes:b,by,ed,mt:r.modifiedTime})}
  if(!S.cur||!S.vehicles.includes(S.cur))S.cur=S.vehicles[0]||null;
+ try{await syncCombined()}catch(e){}
  persist();home();$('drv').textContent=$('drv2').textContent='Sync Drive now';lastSync=Date.now();alert_(quiet?'Synced with Drive just now.':'Synced with the shared Drive folder. Colleagues can sync after you share that folder with them in Google Drive.',quiet)}
  catch(e){alert_(e.message==='404'?'That folder was not found or you have no access to it.':e.message==='403'?'Drive refused this. Check you have access to the folder and that the Drive API is enabled.':'Drive sync failed. Check the Client ID, test users and authorised origin.')}}
 $('usef').onclick=async()=>{const t=$('fid').value.trim(),m=t.match(/folders\/([\w-]+)/)||t.match(/[?&]id=([\w-]+)/)||t.match(/^([\w-]{20,})$/);
  if(!m){alert_('Paste the full Google Drive folder link.');return}
- S.folderId=m[1];folder=null;S.docs=S.docs.filter(d=>!d.driveId);persist();home();sync()};
+ S.folderId=m[1];folder=null;cfolder=null;S.docs=S.docs.filter(d=>!d.driveId);persist();home();sync()};
 $('drv').onclick=()=>sync();$('drv2').onclick=()=>sync();
 async function share(d){
  try{const f=new File([d.bytes],d.name,{type:'application/pdf'});
@@ -425,6 +426,29 @@ $('vok').onclick=()=>{
  S.docs.forEach(d=>{if(d.vehicle===old){d.vehicle=nv;d.dirty=true;if(d.name.startsWith(old+' - '))d.name=nv+d.name.slice(old.length)}});
  if(S.cur===old)S.cur=nv;if(S.na&&S.na[old]){S.na[nv]=S.na[old];delete S.na[old]}
  $('vsheet').classList.add('hide');persist();home();alert_('Vehicle number changed to '+nv+'.');if(tok&&S.role!=='view')sync()};
+// combined PDF per vehicle, kept in the _combined subfolder (used by the WhatsApp bot)
+async function getCFolder(){
+ if(cfolder)return cfolder;const f=await getFolder();
+ const q=encodeURIComponent("name='_combined' and mimeType='application/vnd.google-apps.folder' and '"+f+"' in parents and trashed=false");
+ let j=await(await g(API+'?q='+q+'&fields=files(id)')).json();if(j.files[0])return cfolder=j.files[0].id;
+ j=await(await g(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'_combined',mimeType:'application/vnd.google-apps.folder',parents:[f]})})).json();
+ return cfolder=j.id}
+const cname=v=>v.replace(/\s+/g,'')+'-documents.pdf';
+async function putCombined(v,bytes){
+ const cf=await getCFolder();
+ const q=encodeURIComponent("name='"+cname(v)+"' and '"+cf+"' in parents and trashed=false");
+ const j=await(await g(API+'?q='+q+'&fields=files(id)')).json();
+ if(!bytes){for(const x of j.files)await g(API+'/'+x.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{"trashed":true}'});return}
+ if(j.files[0]){await g('https://www.googleapis.com/upload/drive/v3/files/'+j.files[0].id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/pdf'},body:new Blob([bytes],{type:'application/pdf'})})}
+ else{const b=new Blob(['--X\r\nContent-Type: application/json\r\n\r\n',JSON.stringify({name:cname(v),parents:[cf]}),'\r\n--X\r\nContent-Type: application/pdf\r\n\r\n',new Uint8Array(bytes),'\r\n--X--']);
+  await g('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary=X'},body:b})}}
+async function syncCombined(){
+ if(S.role==='view')return;S.cmb=S.cmb||{};
+ const sig=v=>S.docs.filter(d=>d.vehicle===v&&!d.hist).map(d=>(d.driveId||d.id)+':'+(d.mt||'')).sort().join('|');
+ for(const v of S.vehicles){const s2=sig(v);if(S.cmb[v]===s2)continue;
+  const r=await vehPdf(v);await putCombined(v,r?r.bytes:null);S.cmb[v]=s2}
+ for(const v of Object.keys(S.cmb)){if(!S.vehicles.includes(v)){await putCombined(v,null);delete S.cmb[v]}}
+ persist()}
 async function flushTrash(){const keep=[];
  for(const id of (S.trash||[])){try{await g(API+'/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:'{"trashed":true}'})}catch(e){if(e.message!=='404')keep.push(id)}}
  S.trash=keep;persist()}
